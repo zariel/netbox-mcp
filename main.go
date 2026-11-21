@@ -31,7 +31,7 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
-	nb := newNetbox(cfg.netboxURL, cfg.netboxToken, &http.Client{Timeout: 60 * time.Second})
+	nb := newNetbox(cfg.netboxURL, cfg.netboxPublicURL, cfg.netboxToken, &http.Client{Timeout: 60 * time.Second})
 	server := newServer(nb, version)
 	// Stateless sessions survive restarts and need no session affinity.
 	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{

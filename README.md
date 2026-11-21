@@ -21,6 +21,7 @@ model can correct its request.
 | Variable | Required | Meaning |
 | --- | --- | --- |
 | `NETBOX_URL` | yes | NetBox base URL, e.g. `http://netbox.default.svc.cluster.local`. A path prefix is preserved. |
+| `NETBOX_PUBLIC_URL` | no | URL users reach NetBox at, e.g. `https://netbox.example.com`. NetBox builds the `url` and `display_url` links in its responses from the request, so without this they name `NETBOX_URL`. The server sends this URL's host and scheme as `X-Forwarded-Host` and `X-Forwarded-Proto`, which NetBox trusts by default; its path is ignored, because NetBox's `BASE_PATH` applies to both URLs. |
 | `NETBOX_TOKEN` | yes | NetBox API token. Tokens starting with `nbt_` are v2 tokens and are sent as `Authorization: Bearer`; others are legacy v1 tokens sent as `Authorization: Token`. |
 | `MCP_AUTH_TOKEN` | yes | Bearer token every MCP request must present. Requests without it receive `401`. |
 | `LISTEN_ADDR` | no | Listen address, default `:8000`. |

@@ -114,7 +114,7 @@ func newHarness(t *testing.T, token string) *harness {
 	t.Cleanup(srv.Close)
 
 	base, _ := url.Parse(srv.URL + "/nb/")
-	server := newServer(newNetbox(base, token, srv.Client()), "test")
+	server := newServer(newNetbox(base, nil, token, srv.Client()), "test")
 
 	ctx := context.Background()
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()

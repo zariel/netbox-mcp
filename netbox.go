@@ -19,6 +19,7 @@ import (
 // /api/core/object-types/, so plugin models work without a hand-written map.
 type netbox struct {
 	base       *url.URL
+	public     *url.URL
 	authHeader string
 	http       *http.Client
 
@@ -32,14 +33,17 @@ type objectType struct {
 	endpoint string
 }
 
-func newNetbox(base *url.URL, token string, hc *http.Client) *netbox {
+// newNetbox returns a client for the NetBox API at base. When public is
+// non-nil, NetBox builds the url and display_url links in its responses from
+// public's scheme and host instead of base's.
+func newNetbox(base, public *url.URL, token string, hc *http.Client) *netbox {
 	// NetBox v2 tokens ("nbt_<key>.<secret>") use the Bearer scheme; legacy v1
 	// tokens use the Token scheme.
 	auth := "Token " + token
 	if strings.HasPrefix(token, "nbt_") {
 		auth = "Bearer " + token
 	}
-	return &netbox{base: base, authHeader: auth, http: hc}
+	return &netbox{base: base, public: public, authHeader: auth, http: hc}
 }
 
 // apiError carries NetBox's response body verbatim so validation messages
@@ -80,6 +84,13 @@ func (n *netbox) do(ctx context.Context, method, path string, query url.Values, 
 	}
 	req.Header.Set("Authorization", n.authHeader)
 	req.Header.Set("Accept", "application/json")
+	if n.public != nil {
+		// NetBox enables USE_X_FORWARDED_HOST and trusts X-Forwarded-Proto
+		// through SECURE_PROXY_SSL_HEADER, so these headers set the scheme and
+		// host of every absolute link it returns.
+		req.Header.Set("X-Forwarded-Host", n.public.Host)
+		req.Header.Set("X-Forwarded-Proto", n.public.Scheme)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
