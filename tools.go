@@ -148,7 +148,7 @@ type allocateInput struct {
 	Objects    []map[string]any `json:"objects" jsonschema:"One request per allocation. Prefixes require prefix_length; IPs and VLANs may be {} or set fields such as status, description or name (VLANs require name). Several are allocated in one request."`
 }
 
-func newServer(nb *netbox, version string) *mcp.Server {
+func newServer(nb *netbox, version string, readOnly bool) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "netbox-mcp", Version: version}, nil)
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -204,6 +204,37 @@ func newServer(nb *netbox, version string) *mcp.Server {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listQuery) (*mcp.CallToolResult, any, error) {
 		return listResult(ctx, nb, "api/core/object-changes/", in)
 	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "list_available",
+		Description: "List unallocated child prefixes or IP addresses within a prefix or IP range, or unused VLAN IDs within a VLAN group.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		InputSchema: availableSchema[availableInput](),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in availableInput) (*mcp.CallToolResult, any, error) {
+		path, err := availablePath(ctx, nb, in.Kind, in.ParentType, in.ParentID)
+		if err != nil {
+			return nil, nil, err
+		}
+		q := url.Values{}
+		if in.Limit > 0 {
+			q.Set("limit", strconv.Itoa(in.Limit))
+		}
+		raw, err := nb.do(ctx, http.MethodGet, path, q, nil)
+		if err != nil || in.Limit <= 0 {
+			return rawResult(raw, err)
+		}
+
+		// available-prefixes ignores limit, so enforce it here.
+		var items []json.RawMessage
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return nil, nil, fmt.Errorf("decoding available %s: %w", in.Kind, err)
+		}
+		return jsonResult(items[:min(in.Limit, len(items))])
+	})
+
+	if readOnly {
+		return s
+	}
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "create_objects",
@@ -270,33 +301,6 @@ func newServer(nb *netbox, version string) *mcp.Server {
 			return nil, nil, err
 		}
 		return jsonResult(map[string][]int{"deleted": in.IDs})
-	})
-
-	mcp.AddTool(s, &mcp.Tool{
-		Name:        "list_available",
-		Description: "List unallocated child prefixes or IP addresses within a prefix or IP range, or unused VLAN IDs within a VLAN group.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-		InputSchema: availableSchema[availableInput](),
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in availableInput) (*mcp.CallToolResult, any, error) {
-		path, err := availablePath(ctx, nb, in.Kind, in.ParentType, in.ParentID)
-		if err != nil {
-			return nil, nil, err
-		}
-		q := url.Values{}
-		if in.Limit > 0 {
-			q.Set("limit", strconv.Itoa(in.Limit))
-		}
-		raw, err := nb.do(ctx, http.MethodGet, path, q, nil)
-		if err != nil || in.Limit <= 0 {
-			return rawResult(raw, err)
-		}
-
-		// available-prefixes ignores limit, so enforce it here.
-		var items []json.RawMessage
-		if err := json.Unmarshal(raw, &items); err != nil {
-			return nil, nil, fmt.Errorf("decoding available %s: %w", in.Kind, err)
-		}
-		return jsonResult(items[:min(in.Limit, len(items))])
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

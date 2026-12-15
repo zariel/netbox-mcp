@@ -2,7 +2,7 @@
 
 An [MCP](https://modelcontextprotocol.io) server that lets agents read and
 manage [NetBox](https://netboxlabs.com/docs/netbox/). It serves streamable HTTP
-at `/mcp` and is built on the official
+at `/mcp` by default and can also run over stdio. It uses the official
 [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk).
 
 The tools are generic over NetBox object types, named `app_label.model` (for
@@ -18,13 +18,24 @@ model can correct its request.
 
 ## Configuration
 
+Pass `--read-only` to expose only read tools. It works with either transport.
+Pass `--stdio` to let an MCP client launch the server as a subprocess.
+
+```sh
+NETBOX_URL=https://netbox.example.com NETBOX_TOKEN_FILE=/path/to/token netbox-mcp --stdio --read-only
+```
+
 | Variable | Required | Meaning |
 | --- | --- | --- |
 | `NETBOX_URL` | yes | NetBox base URL, e.g. `http://netbox.default.svc.cluster.local`. A path prefix is preserved. |
 | `NETBOX_PUBLIC_URL` | no | URL users reach NetBox at, e.g. `https://netbox.example.com`. NetBox builds the `url` and `display_url` links in its responses from the request, so without this they name `NETBOX_URL`. The server sends this URL's host and scheme as `X-Forwarded-Host` and `X-Forwarded-Proto`, which NetBox trusts by default; its path is ignored, because NetBox's `BASE_PATH` applies to both URLs. |
-| `NETBOX_TOKEN` | yes | NetBox API token. Tokens starting with `nbt_` are v2 tokens and are sent as `Authorization: Bearer`; others are legacy v1 tokens sent as `Authorization: Token`. |
-| `MCP_AUTH_TOKEN` | yes | Bearer token every MCP request must present. Requests without it receive `401`. |
-| `LISTEN_ADDR` | no | Listen address, default `:8000`. |
+| `NETBOX_TOKEN` | Either token setting | NetBox API token. Tokens starting with `nbt_` are v2 tokens and are sent as `Authorization: Bearer`; others are legacy v1 tokens sent as `Authorization: Token`. |
+| `NETBOX_TOKEN_FILE` | Either token setting | Path to a file containing the NetBox API token. When set, the file supplies the token. |
+| `MCP_AUTH_TOKEN` | HTTP only | Bearer token every HTTP MCP request must present. Requests without it receive `401`. |
+| `LISTEN_ADDR` | no | HTTP listen address, default `:8000`. |
+
+For a v2 token, supply the bare `nbt_<key>.<secret>` value. The server adds the
+`Bearer` scheme to the authorization header.
 
 The server exits at startup if a required variable is missing or invalid. Logs
 are JSON on stderr and contain request metadata only, never headers or bodies.
