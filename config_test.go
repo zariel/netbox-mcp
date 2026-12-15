@@ -16,7 +16,7 @@ func TestLoadConfig(t *testing.T) {
 			"NETBOX_PUBLIC_URL": "https://netbox.example",
 			"NETBOX_TOKEN":      "nb",
 			"MCP_AUTH_TOKEN":    "mcp",
-		}))
+		}), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -32,7 +32,7 @@ func TestLoadConfig(t *testing.T) {
 	})
 
 	t.Run("missing", func(t *testing.T) {
-		_, err := loadConfig(env(nil))
+		_, err := loadConfig(env(nil), false)
 		if err == nil {
 			t.Fatal("want error")
 		}
@@ -45,12 +45,12 @@ func TestLoadConfig(t *testing.T) {
 
 	t.Run("invalid url", func(t *testing.T) {
 		for _, raw := range []string{"netbox.example", "ftp://netbox.example", "https://"} {
-			_, err := loadConfig(env(map[string]string{"NETBOX_URL": raw, "NETBOX_TOKEN": "nb", "MCP_AUTH_TOKEN": "mcp"}))
+			_, err := loadConfig(env(map[string]string{"NETBOX_URL": raw, "NETBOX_TOKEN": "nb", "MCP_AUTH_TOKEN": "mcp"}), false)
 			if err == nil || !strings.Contains(err.Error(), "NETBOX_URL") {
 				t.Errorf("NETBOX_URL=%q: err = %v, want NETBOX_URL error", raw, err)
 			}
 
-			_, err = loadConfig(env(map[string]string{"NETBOX_URL": "http://netbox.internal", "NETBOX_PUBLIC_URL": raw, "NETBOX_TOKEN": "nb", "MCP_AUTH_TOKEN": "mcp"}))
+			_, err = loadConfig(env(map[string]string{"NETBOX_URL": "http://netbox.internal", "NETBOX_PUBLIC_URL": raw, "NETBOX_TOKEN": "nb", "MCP_AUTH_TOKEN": "mcp"}), false)
 			if err == nil || !strings.Contains(err.Error(), "NETBOX_PUBLIC_URL") {
 				t.Errorf("NETBOX_PUBLIC_URL=%q: err = %v, want NETBOX_PUBLIC_URL error", raw, err)
 			}

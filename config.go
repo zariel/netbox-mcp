@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 )
 
@@ -19,7 +20,7 @@ type config struct {
 
 // loadConfig reads configuration from getenv and reports every problem at once
 // so a misconfigured deployment fails on its first start.
-func loadConfig(getenv func(string) string) (config, error) {
+func loadConfig(getenv func(string) string, stdio bool) (config, error) {
 	cfg := config{
 		netboxToken: getenv("NETBOX_TOKEN"),
 		authToken:   getenv("MCP_AUTH_TOKEN"),
@@ -48,10 +49,20 @@ func loadConfig(getenv func(string) string) (config, error) {
 			cfg.netboxPublicURL = u
 		}
 	}
-	if cfg.netboxToken == "" {
-		errs = append(errs, errors.New("NETBOX_TOKEN is required"))
+	if tokenFile := getenv("NETBOX_TOKEN_FILE"); tokenFile != "" {
+		token, err := os.ReadFile(tokenFile)
+		switch {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("read NETBOX_TOKEN_FILE: %w", err))
+		case strings.TrimSpace(string(token)) == "":
+			errs = append(errs, errors.New("NETBOX_TOKEN_FILE is empty"))
+		default:
+			cfg.netboxToken = strings.TrimSpace(string(token))
+		}
+	} else if cfg.netboxToken == "" {
+		errs = append(errs, errors.New("NETBOX_TOKEN or NETBOX_TOKEN_FILE is required"))
 	}
-	if cfg.authToken == "" {
+	if !stdio && cfg.authToken == "" {
 		errs = append(errs, errors.New("MCP_AUTH_TOKEN is required"))
 	}
 

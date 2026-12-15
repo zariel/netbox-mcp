@@ -1,9 +1,10 @@
-// Command netbox-mcp serves NetBox read and write tools over MCP streamable HTTP.
+// Command netbox-mcp serves NetBox tools over MCP.
 package main
 
 import (
 	"context"
 	"errors"
+	"flag"
 	"log/slog"
 	"net"
 	"net/http"
@@ -18,21 +19,29 @@ import (
 var version = "dev"
 
 func main() {
+	stdio := flag.Bool("stdio", false, "Serve MCP over standard input and output")
+	readOnly := flag.Bool("read-only", false, "Expose only read tools")
+	flag.Parse()
+
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
-	if err := run(logger); err != nil {
+	if err := run(logger, *stdio, *readOnly); err != nil {
 		logger.Error("exiting", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(logger *slog.Logger) error {
-	cfg, err := loadConfig(os.Getenv)
+func run(logger *slog.Logger, stdio, readOnly bool) error {
+	cfg, err := loadConfig(os.Getenv, stdio)
 	if err != nil {
 		return err
 	}
 
 	nb := newNetbox(cfg.netboxURL, cfg.netboxPublicURL, cfg.netboxToken, &http.Client{Timeout: 60 * time.Second})
-	server := newServer(nb, version)
+	server := newServer(nb, version, readOnly)
+	if stdio {
+		return server.Run(context.Background(), &mcp.StdioTransport{})
+	}
+
 	// Stateless sessions survive restarts and need no session affinity.
 	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
 		Stateless:    true,
